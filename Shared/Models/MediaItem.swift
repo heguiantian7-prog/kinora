@@ -51,8 +51,8 @@ struct AudioStreamInfo: Codable, Hashable {
     var channelText: String {
         guard let channels else { return "" }
         switch channels {
-        case 1: return "モノラル"
-        case 2: return "ステレオ"
+        case 1: return L("モノラル")
+        case 2: return L("ステレオ")
         case 6: return "5.1ch"
         case 8: return "7.1ch"
         default: return "\(channels)ch"
@@ -428,9 +428,9 @@ enum Fmt {
     }
 
     static func runtime(_ t: Double) -> String {
-        if t < 60 { return "\(max(1, Int(t.rounded())))秒" }
+        if t < 60 { return L("%d秒", max(1, Int(t.rounded()))) }
         let m = Int((t / 60).rounded())
-        return m >= 60 ? "\(m / 60)時間\(m % 60)分" : "\(m)分"
+        return m >= 60 ? L("%d時間%d分", m / 60, m % 60) : L("%d分", m)
     }
 
     static func bytes(_ b: Int64) -> String {

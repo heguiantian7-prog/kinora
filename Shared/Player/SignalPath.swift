@@ -16,19 +16,19 @@ enum PathQuality: Int, Comparable {
 
     var label: String {
         switch self {
-        case .faithful: "ソース忠実"
-        case .enhanced: "調整あり"
-        case .highQuality: "高品質変換"
-        case .degraded: "品質低下"
+        case .faithful: L("ソース忠実")
+        case .enhanced: L("調整あり")
+        case .highQuality: L("高品質変換")
+        case .degraded: L("品質低下")
         }
     }
 
     var summary: String {
         switch self {
-        case .faithful: "映像と音声がソースの情報のまま画面とスピーカーに届いています。"
-        case .enhanced: "再生速度や表示範囲など、あなたが選んだ調整が入っています。"
-        case .highQuality: "スケーリングやトーンマッピングなど、高品質な変換が入っています。"
-        case .degraded: "フレーム落ちや再圧縮など、品質が落ちている箇所があります。"
+        case .faithful: L("映像と音声がソースの情報のまま画面とスピーカーに届いています。")
+        case .enhanced: L("再生速度や表示範囲など、あなたが選んだ調整が入っています。")
+        case .highQuality: L("スケーリングやトーンマッピングなど、高品質な変換が入っています。")
+        case .degraded: L("フレーム落ちや再圧縮など、品質が落ちている箇所があります。")
         }
     }
 }

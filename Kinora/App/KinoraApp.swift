@@ -51,6 +51,11 @@ struct KinoraApp: App {
     @State private var sources = SourcesStore()
     @State private var player = PlayerModel()
     @State private var discovery = LANDiscovery()
+    @AppStorage("appLanguage") private var appLanguageRaw = AppLanguage.system.rawValue
+
+    private var appLocale: Locale {
+        (AppLanguage(rawValue: appLanguageRaw) ?? .system).locale
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -59,6 +64,7 @@ struct KinoraApp: App {
                 .environment(sources)
                 .environment(player)
                 .environment(discovery)
+                .environment(\.locale, appLocale)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
                 .task {

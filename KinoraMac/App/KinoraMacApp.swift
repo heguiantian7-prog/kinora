@@ -41,7 +41,7 @@ final class MacUI {
         panel.canChooseDirectories = false
         panel.allowedContentTypes = Self.videoTypes
         panel.allowsOtherFileTypes = true
-        panel.message = "再生する動画を選んでください（複数選ぶと順番に再生します）"
+        panel.message = L("再生する動画を選んでください（複数選ぶと順番に再生します）")
         if panel.runModal() == .OK { player?.open(panel.urls) }
     }
 
@@ -51,8 +51,8 @@ final class MacUI {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "追加"
-        panel.message = "ライブラリに加えるフォルダを選んでください。サブフォルダも含めて動画を探します。"
+        panel.prompt = L("追加")
+        panel.message = L("ライブラリに加えるフォルダを選んでください。サブフォルダも含めて動画を探します。")
         if panel.runModal() == .OK { Task { await library.addLocalFolders(panel.urls) } }
     }
 
@@ -74,6 +74,11 @@ struct KinoraMacApp: App {
     @State private var player: PlayerModel
     @State private var discovery = LANDiscovery()
     @State private var loaded = false
+    @AppStorage("appLanguage") private var appLanguageRaw = AppLanguage.system.rawValue
+
+    private var appLocale: Locale {
+        (AppLanguage(rawValue: appLanguageRaw) ?? .system).locale
+    }
 
     init() {
         let l = LibraryStore(), s = SourcesStore(), p = PlayerModel()
@@ -95,6 +100,7 @@ struct KinoraMacApp: App {
                 .environment(player)
                 .environment(discovery)
                 .environment(MacUI.shared)
+                .environment(\.locale, appLocale)
                 .task {
                     guard !loaded else { return }
                     loaded = true
@@ -110,6 +116,7 @@ struct KinoraMacApp: App {
                 .environment(sources)
                 .environment(player)
                 .environment(MacUI.shared)
+                .environment(\.locale, appLocale)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 720)
@@ -119,10 +126,11 @@ struct KinoraMacApp: App {
         Settings {
             SettingsView()
                 .formStyle(.grouped)
-                .frame(width: 620, height: 700)
+                .frame(width: 620, height: 720)
                 .environment(library)
                 .environment(sources)
                 .environment(player)
+                .environment(\.locale, appLocale)
         }
     }
 }

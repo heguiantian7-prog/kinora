@@ -7,6 +7,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 swiftc \
   -module-cache-path "$TMP_DIR/modcache" \
+  "$ROOT/Shared/Platform/AppLanguage.swift" \
   "$ROOT/Shared/Models/MediaItem.swift" \
   "$ROOT/Shared/Library/FilenameParser.swift" \
   "$ROOT/Shared/Library/MKVReader.swift" \

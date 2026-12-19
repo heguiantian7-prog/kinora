@@ -3,7 +3,7 @@ import Foundation
 /// Roon の「Focus」にあたる絞り込み。ジャンル・年代・画質・HDR・コーデック・視聴状況・場所を掛け合わせる。
 struct FocusFilter: Equatable {
     enum Place: String, CaseIterable { case any, local, network
-        var label: String { switch self { case .any: "すべて"; case .local: Platform.deviceName; case .network: "ネットワーク" } }
+        var label: String { switch self { case .any: L("すべて"); case .local: Platform.deviceName; case .network: L("ネットワーク") } }
     }
 
     var genres: Set<String> = []
@@ -62,11 +62,11 @@ enum LibrarySort: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .title: "タイトル"
-        case .added: "追加日"
-        case .year: "公開年"
-        case .rating: "評価"
-        case .duration: "長さ"
+        case .title: L("タイトル")
+        case .added: L("追加日")
+        case .year: L("公開年")
+        case .rating: L("評価")
+        case .duration: L("長さ")
         }
     }
 

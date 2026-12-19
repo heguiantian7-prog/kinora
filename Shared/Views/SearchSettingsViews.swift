@@ -121,11 +121,30 @@ struct SettingsView: View {
     @AppStorage("subtitleStyle") private var subtitleStyle = "shadow"
     @AppStorage("subtitleColor") private var subtitleColor = "white"
     @AppStorage("metadataLanguage") private var metadataLanguage = "ja-JP"
+    @AppStorage("appLanguage") private var appLanguageRaw = AppLanguage.system.rawValue
     @State private var tmdbKey = Keychain.tmdbKey
     @State private var cacheSize: Int64 = 0
 
     var body: some View {
         Form {
+            Section {
+                Picker("表示言語", selection: Binding(
+                    get: { AppLanguage(rawValue: appLanguageRaw) ?? .system },
+                    set: { newLang in
+                        appLanguageRaw = newLang.rawValue
+                        AppLanguage.apply(newLang)
+                    }
+                )) {
+                    Text("システムに従う").tag(AppLanguage.system)
+                    Text("日本語").tag(AppLanguage.japanese)
+                    Text("English").tag(AppLanguage.english)
+                }
+            } header: {
+                Text("一般")
+            } footer: {
+                Text("画面の表示言語を切り替えます。メニューバーなど一部の項目はアプリを再起動すると完全に反映されます。")
+            }
+
             Section {
                 Picker("再生エンジン", selection: $engine) {
                     ForEach(EngineKind.allCases) { Text($0.label).tag($0) }

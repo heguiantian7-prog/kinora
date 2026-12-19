@@ -105,7 +105,7 @@ Vertical trackpad scrolling adjusts volume; horizontal scrolling seeks in 5-seco
 
 ## Known Limitations
 
-- The in-app UI and messages are currently **Japanese-only**.
+- The in-app UI supports **Japanese and English** (follows system language by default, or switchable in **Settings → General → App Language**). Other languages are not yet supported.
 - **AV1 thumbnail generation** on macOS requires `ffmpeg` (VLCKit 3.6's `VLCMediaThumbnailer` times out on AV1, so Kinora falls back to `ffmpeg`).
 - Real-world HDR10 / Dolby Vision movies and very large libraries (thousands of items) have not been extensively tested yet.
 

@@ -12,7 +12,7 @@ enum EngineKind: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .auto: "自動"
+        case .auto: L("自動")
         case .avfoundation: "AVFoundation"
         case .vlc: "libVLC"
         }
@@ -34,9 +34,9 @@ enum VideoFit: String, CaseIterable {
     case fit, fill, stretch
     var label: String {
         switch self {
-        case .fit: "全体を表示"
-        case .fill: "画面いっぱい（クロップ）"
-        case .stretch: "引き伸ばし"
+        case .fit: L("全体を表示")
+        case .fill: L("画面いっぱい（クロップ）")
+        case .stretch: L("引き伸ばし")
         }
     }
     var icon: String {

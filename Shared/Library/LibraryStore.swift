@@ -96,7 +96,7 @@ final class LibraryStore {
                 attemptedShows = Set(file.attemptedShows)
             } catch {
                 Self.backupCorruptFile(Self.libraryFile)
-                lastError = "ライブラリの読み込みに失敗したため、元のデータを library.json.bak に退避しました。"
+                lastError = L("ライブラリの読み込みに失敗したため、元のデータを library.json.bak に退避しました。")
             }
         }
         if let data = try? Data(contentsOf: Self.progressFile), !data.isEmpty {
@@ -267,14 +267,14 @@ final class LibraryStore {
             return
         }
         isScanning = true
-        scanStatus = "ファイルを確認中…"
+        scanStatus = L("ファイルを確認中…")
 
         let roots = localRoots
         let scan = await Task.detached(priority: .userInitiated) { Self.enumerateLocal(roots: roots) }.value
         let files = scan.files
         if !scan.deniedFolders.isEmpty {
             let names = scan.deniedFolders.map { ($0 as NSString).lastPathComponent }.joined(separator: "・")
-            lastError = "「\(names)」にアクセスできません。システム設定の「プライバシーとセキュリティ → ファイルおよびフォルダ」で Kinora を許可してください。"
+            lastError = L("「%@」にアクセスできません。システム設定の「プライバシーとセキュリティ → ファイルおよびフォルダ」で Kinora を許可してください。", names)
         }
         let protectedPrefixes = (scan.deniedFolders + scan.unavailableFolders).map {
             let clean = $0.hasSuffix("/") ? $0 : $0 + "/"
@@ -788,14 +788,14 @@ enum CreditWork: Hashable, Identifiable {
 enum CrewJob {
     static func label(_ job: String) -> String {
         switch job {
-        case "Director": "監督"
-        case "Screenplay": "脚本"
-        case "Writer": "脚本"
-        case "Novel": "原作"
-        case "Story": "原案"
-        case "Original Music Composer", "Music": "音楽"
-        case "Director of Photography": "撮影"
-        case "Producer": "製作"
+        case "Director": L("監督")
+        case "Screenplay": L("脚本")
+        case "Writer": L("脚本")
+        case "Novel": L("原作")
+        case "Story": L("原案")
+        case "Original Music Composer", "Music": L("音楽")
+        case "Director of Photography": L("撮影")
+        case "Producer": L("製作")
         default: job
         }
     }
