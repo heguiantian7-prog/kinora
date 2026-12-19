@@ -182,4 +182,28 @@ enum Keychain {
         ]
         SecItemDelete(q as CFDictionary)
     }
+
+    private static let tmdbAccount = "tmdb-api-key"
+
+    /// TMDB API キー（旧バージョンの UserDefaults 平文保存があれば初回に Keychain へ自動移行する）
+    static var tmdbKey: String {
+        get {
+            if let stored = get(account: tmdbAccount) { return stored }
+            if let legacy = UserDefaults.standard.string(forKey: "tmdbKey"), !legacy.isEmpty {
+                set(legacy, account: tmdbAccount)
+                UserDefaults.standard.removeObject(forKey: "tmdbKey")
+                return legacy
+            }
+            return ""
+        }
+        set {
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                delete(account: tmdbAccount)
+            } else {
+                set(trimmed, account: tmdbAccount)
+            }
+            UserDefaults.standard.removeObject(forKey: "tmdbKey")
+        }
+    }
 }

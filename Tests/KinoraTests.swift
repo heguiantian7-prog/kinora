@@ -175,12 +175,45 @@ func testSubtitles() {
     expectEqual(SubtitleDocument.decode(sjis), "日本語字幕", "Shift_JIS decode")
 }
 
+// MARK: - Codable 後方互換
+
+func testCodableBackwardCompatibility() {
+    // metadataAttempted, subtitleFiles, folder, chapterCount, genres, cast, crew 等が欠けた最小 JSON
+    let minimalJSON = """
+    {
+      "id": "local:/Movies/sample.mkv",
+      "source": { "local": { "path": "/Movies/sample.mkv" } },
+      "fileName": "sample.mkv",
+      "format": { "container": "MKV", "videoCodec": "AV1" },
+      "metadata": { "tmdbID": 42, "title": "Sample" }
+    }
+    """
+    let item = try? JSONDecoder().decode(MediaItem.self, from: Data(minimalJSON.utf8))
+    expect(item != nil, "minimal MediaItem JSON should decode")
+    if let item {
+        expectEqual(item.kind, .video, "default kind")
+        expectEqual(item.parsedTitle, "sample", "default parsedTitle")
+        expectEqual(item.metadataAttempted, false, "default metadataAttempted")
+        expectEqual(item.subtitleFiles, [], "default subtitleFiles")
+        expectEqual(item.folder, "", "default folder")
+        expectEqual(item.format?.chapterCount, 0, "default chapterCount")
+        expectEqual(item.format?.audio.count, 0, "default audio")
+        expectEqual(item.metadata?.genres, [], "default genres")
+    }
+
+    let minimalProgress = try? JSONDecoder().decode(PlaybackProgress.self, from: Data("{}".utf8))
+    expect(minimalProgress != nil, "minimal PlaybackProgress should decode")
+    expectEqual(minimalProgress?.position, 0, "default position")
+    expectEqual(minimalProgress?.finished, false, "default finished")
+}
+
 @main
 struct TestRunner {
     static func main() {
         testFilenameParser()
         testMKVReader()
         testSubtitles()
+        testCodableBackwardCompatibility()
         print("KinoraTests: \(passed) passed, \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }

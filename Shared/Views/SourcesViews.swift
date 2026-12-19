@@ -368,9 +368,17 @@ struct SourceEditor: View {
                          ? "Synology は「WebDAV Server」パッケージ、QNAP は「WebDAV」を有効にしてください。フォルダまで含めた URL を入れると、そこを起点に開きます。"
                          : "smb://サーバー名またはIPアドレス/共有名 の形式で入力します。ドメインがある場合はユーザー名を DOMAIN\\user にしてください。")
                 }
-                Section("ログイン") {
+                Section {
                     TextField("ユーザー名（ゲストは空欄）", text: $username).plainInput()
                     SecureField("パスワード", text: $password)
+                    if isInsecureWebDAVAuth {
+                        Label("http:// 接続ではユーザー名とパスワードが暗号化されずに送信されます。外部ネットワークでは https:// の使用を推奨します。",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                } header: {
+                    Text("ログイン")
                 }
                 Section {
                     Button {
@@ -412,6 +420,12 @@ struct SourceEditor: View {
                 }
             }
         }
+    }
+
+    private var isInsecureWebDAVAuth: Bool {
+        kind == .webdav
+            && url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("http://")
+            && (!username.isEmpty || !password.isEmpty)
     }
 
     private var draft: NetworkSource {

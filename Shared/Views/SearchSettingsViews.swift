@@ -120,8 +120,8 @@ struct SettingsView: View {
     @AppStorage("subtitleSize") private var subtitleSize = 22.0
     @AppStorage("subtitleStyle") private var subtitleStyle = "shadow"
     @AppStorage("subtitleColor") private var subtitleColor = "white"
-    @AppStorage("tmdbKey") private var tmdbKey = ""
     @AppStorage("metadataLanguage") private var metadataLanguage = "ja-JP"
+    @State private var tmdbKey = Keychain.tmdbKey
     @State private var cacheSize: Int64 = 0
 
     var body: some View {
@@ -188,6 +188,7 @@ struct SettingsView: View {
             Section {
                 SecureField("TMDB API キー / 読み取りアクセストークン", text: $tmdbKey)
                     .plainInput()
+                    .onChange(of: tmdbKey) { _, newValue in Keychain.tmdbKey = newValue }
                 Picker("言語", selection: $metadataLanguage) {
                     Text("日本語").tag("ja-JP")
                     Text("English").tag("en-US")

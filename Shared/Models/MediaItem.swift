@@ -71,9 +71,21 @@ struct SubtitleStreamInfo: Codable, Hashable {
     var title: String?
     var forced: Bool = false
 
+    enum CodingKeys: String, CodingKey { case codec, language, title, forced }
+
     var summary: String {
         [LanguageName.display(language) ?? "不明", codec, title, forced ? "強制" : nil]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+extension SubtitleStreamInfo {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        codec = try c.decodeIfPresent(String.self, forKey: .codec) ?? ""
+        language = try c.decodeIfPresent(String.self, forKey: .language)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        forced = try c.decodeIfPresent(Bool.self, forKey: .forced) ?? false
     }
 }
 
@@ -96,6 +108,10 @@ struct VideoFormat: Codable, Hashable {
     var duration: Double?
     var fileSize: Int64?
     var chapterCount: Int = 0
+
+    enum CodingKeys: String, CodingKey {
+        case container, videoCodec, width, height, frameRate, bitDepth, hdr, audio, subtitles, duration, fileSize, chapterCount
+    }
 
     var bitrate: Int? {
         guard let fileSize, let duration, duration > 0 else { return nil }
@@ -182,6 +198,24 @@ struct VideoFormat: Codable, Hashable {
     }
 }
 
+extension VideoFormat {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        container = try c.decodeIfPresent(String.self, forKey: .container) ?? ""
+        videoCodec = try c.decodeIfPresent(String.self, forKey: .videoCodec)
+        width = try c.decodeIfPresent(Int.self, forKey: .width)
+        height = try c.decodeIfPresent(Int.self, forKey: .height)
+        frameRate = try c.decodeIfPresent(Double.self, forKey: .frameRate)
+        bitDepth = try c.decodeIfPresent(Int.self, forKey: .bitDepth)
+        hdr = try c.decodeIfPresent(HDRFormat.self, forKey: .hdr)
+        audio = try c.decodeIfPresent([AudioStreamInfo].self, forKey: .audio) ?? []
+        subtitles = try c.decodeIfPresent([SubtitleStreamInfo].self, forKey: .subtitles) ?? []
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration)
+        fileSize = try c.decodeIfPresent(Int64.self, forKey: .fileSize)
+        chapterCount = try c.decodeIfPresent(Int.self, forKey: .chapterCount) ?? 0
+    }
+}
+
 // MARK: - 外部メタデータ（TMDB）
 
 struct CastMember: Codable, Hashable, Identifiable {
@@ -215,9 +249,35 @@ struct Metadata: Codable, Hashable {
     var crew: [CrewMember] = []
     var certification: String?
 
+    enum CodingKeys: String, CodingKey {
+        case tmdbID, title, originalTitle, overview, tagline, genres, posterPath, backdropPath, stillPath
+        case rating, year, runtimeMinutes, cast, crew, certification
+    }
+
     var directors: [CrewMember] { crew.filter { $0.job == "Director" } }
     var writers: [CrewMember] { crew.filter { ["Screenplay", "Writer", "Novel", "Story"].contains($0.job) } }
     var composers: [CrewMember] { crew.filter { $0.job == "Original Music Composer" || $0.job == "Music" } }
+}
+
+extension Metadata {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        tmdbID = try c.decode(Int.self, forKey: .tmdbID)
+        title = try c.decode(String.self, forKey: .title)
+        originalTitle = try c.decodeIfPresent(String.self, forKey: .originalTitle)
+        overview = try c.decodeIfPresent(String.self, forKey: .overview)
+        tagline = try c.decodeIfPresent(String.self, forKey: .tagline)
+        genres = try c.decodeIfPresent([String].self, forKey: .genres) ?? []
+        posterPath = try c.decodeIfPresent(String.self, forKey: .posterPath)
+        backdropPath = try c.decodeIfPresent(String.self, forKey: .backdropPath)
+        stillPath = try c.decodeIfPresent(String.self, forKey: .stillPath)
+        rating = try c.decodeIfPresent(Double.self, forKey: .rating)
+        year = try c.decodeIfPresent(Int.self, forKey: .year)
+        runtimeMinutes = try c.decodeIfPresent(Int.self, forKey: .runtimeMinutes)
+        cast = try c.decodeIfPresent([CastMember].self, forKey: .cast) ?? []
+        crew = try c.decodeIfPresent([CrewMember].self, forKey: .crew) ?? []
+        certification = try c.decodeIfPresent(String.self, forKey: .certification)
+    }
 }
 
 // MARK: - ライブラリ項目
@@ -239,6 +299,11 @@ struct MediaItem: Identifiable, Codable, Hashable {
     var metadataAttempted = false
     var subtitleFiles: [String] = []
     var folder: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case id, source, fileName, kind, parsedTitle, year, showTitle, season, episode, episodeTitle
+        case format, addedAt, metadata, metadataAttempted, subtitleFiles, folder
+    }
 
     var title: String {
         if kind == .episode {
@@ -269,14 +334,48 @@ struct MediaItem: Identifiable, Codable, Hashable {
     }
 }
 
+extension MediaItem {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        source = try c.decode(MediaSource.self, forKey: .source)
+        fileName = try c.decode(String.self, forKey: .fileName)
+        kind = try c.decodeIfPresent(MediaKind.self, forKey: .kind) ?? .video
+        parsedTitle = try c.decodeIfPresent(String.self, forKey: .parsedTitle) ?? (fileName as NSString).deletingPathExtension
+        year = try c.decodeIfPresent(Int.self, forKey: .year)
+        showTitle = try c.decodeIfPresent(String.self, forKey: .showTitle)
+        season = try c.decodeIfPresent(Int.self, forKey: .season)
+        episode = try c.decodeIfPresent(Int.self, forKey: .episode)
+        episodeTitle = try c.decodeIfPresent(String.self, forKey: .episodeTitle)
+        format = try c.decodeIfPresent(VideoFormat.self, forKey: .format)
+        addedAt = try c.decodeIfPresent(Date.self, forKey: .addedAt) ?? .now
+        metadata = try c.decodeIfPresent(Metadata.self, forKey: .metadata)
+        metadataAttempted = try c.decodeIfPresent(Bool.self, forKey: .metadataAttempted) ?? false
+        subtitleFiles = try c.decodeIfPresent([String].self, forKey: .subtitleFiles) ?? []
+        folder = try c.decodeIfPresent(String.self, forKey: .folder) ?? ""
+    }
+}
+
 struct PlaybackProgress: Codable, Hashable {
     var position: Double
     var duration: Double
     var updatedAt: Date
     var finished: Bool
 
+    enum CodingKeys: String, CodingKey { case position, duration, updatedAt, finished }
+
     var fraction: Double { duration > 0 ? min(1, position / duration) : 0 }
     var isResumable: Bool { !finished && position > 30 && fraction < 0.95 }
+}
+
+extension PlaybackProgress {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        position = try c.decodeIfPresent(Double.self, forKey: .position) ?? 0
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? 0
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
+        finished = try c.decodeIfPresent(Bool.self, forKey: .finished) ?? false
+    }
 }
 
 // MARK: - TV 番組（エピソードの集約）

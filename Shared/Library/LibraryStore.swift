@@ -59,27 +59,61 @@ final class LibraryStore {
     }()
     nonisolated private static let libraryFile = supportDir.appending(path: "library.json")
     nonisolated private static let progressFile = supportDir.appending(path: "progress.json")
+    nonisolated private static let saveQueue = DispatchQueue(label: "com.kinora.library.save", qos: .utility)
 
     private struct LibraryFile: Codable {
+        var schemaVersion: Int = 1
         var items: [MediaItem]
         var showMetadata: [String: Metadata]
         var attemptedShows: [String]
+
+        enum CodingKeys: String, CodingKey { case schemaVersion, items, showMetadata, attemptedShows }
+
+        init(schemaVersion: Int = 1, items: [MediaItem], showMetadata: [String: Metadata], attemptedShows: [String]) {
+            self.schemaVersion = schemaVersion
+            self.items = items
+            self.showMetadata = showMetadata
+            self.attemptedShows = attemptedShows
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+            items = try c.decodeIfPresent([MediaItem].self, forKey: .items) ?? []
+            showMetadata = try c.decodeIfPresent([String: Metadata].self, forKey: .showMetadata) ?? [:]
+            attemptedShows = try c.decodeIfPresent([String].self, forKey: .attemptedShows) ?? []
+        }
     }
 
     // MARK: - 読み込み / 保存
 
     func load() {
-        if let data = try? Data(contentsOf: Self.libraryFile),
-           let file = try? JSONDecoder().decode(LibraryFile.self, from: data) {
-            items = file.items
-            showMetadata = file.showMetadata
-            attemptedShows = Set(file.attemptedShows)
+        if let data = try? Data(contentsOf: Self.libraryFile), !data.isEmpty {
+            do {
+                let file = try JSONDecoder().decode(LibraryFile.self, from: data)
+                items = file.items
+                showMetadata = file.showMetadata
+                attemptedShows = Set(file.attemptedShows)
+            } catch {
+                Self.backupCorruptFile(Self.libraryFile)
+                lastError = "ライブラリの読み込みに失敗したため、元のデータを library.json.bak に退避しました。"
+            }
         }
-        if let data = try? Data(contentsOf: Self.progressFile),
-           let p = try? JSONDecoder().decode([String: PlaybackProgress].self, from: data) {
-            progress = p
+        if let data = try? Data(contentsOf: Self.progressFile), !data.isEmpty {
+            do {
+                progress = try JSONDecoder().decode([String: PlaybackProgress].self, from: data)
+            } catch {
+                Self.backupCorruptFile(Self.progressFile)
+            }
         }
         rebuild()
+    }
+
+    private static func backupCorruptFile(_ url: URL) {
+        let bak = URL(fileURLWithPath: url.path + ".bak")
+        let fm = FileManager.default
+        try? fm.removeItem(at: bak)
+        try? fm.copyItem(at: url, to: bak)
     }
 
     func loadAndRefresh() async {
@@ -92,14 +126,14 @@ final class LibraryStore {
 
     private func save() {
         let file = LibraryFile(items: items, showMetadata: showMetadata, attemptedShows: Array(attemptedShows))
-        Task.detached(priority: .utility) {
+        Self.saveQueue.async {
             if let data = try? JSONEncoder().encode(file) { try? data.write(to: Self.libraryFile, options: .atomic) }
         }
     }
 
     private func saveProgress() {
         let p = progress
-        Task.detached(priority: .utility) {
+        Self.saveQueue.async {
             if let data = try? JSONEncoder().encode(p) { try? data.write(to: Self.progressFile, options: .atomic) }
         }
     }
@@ -615,7 +649,7 @@ final class LibraryStore {
     // MARK: - メタデータ（TMDB）
 
     var tmdb: TMDBClient? {
-        let key = UserDefaults.standard.string(forKey: "tmdbKey")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let key = Keychain.tmdbKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return nil }
         return TMDBClient(credential: key, language: UserDefaults.standard.string(forKey: "metadataLanguage") ?? "ja-JP")
     }
