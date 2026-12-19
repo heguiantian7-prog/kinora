@@ -123,17 +123,29 @@ struct ItemDetailView: View {
     }
 
     private func actionButtons(_ item: MediaItem, progress: PlaybackProgress?) -> some View {
-        HStack(spacing: 10) {
-            Button { player.play(item) } label: {
-                Label(progress?.isResumable == true ? "続きから再生" : "再生", systemImage: "play.fill")
-                    .font(.headline).frame(maxWidth: Platform.isMac ? 220 : .infinity)
-            }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
+        let offline = library.isOffline(item)
+        return HStack(spacing: 10) {
+            if offline {
+                Button {} label: {
+                    Label("ドライブを接続してください", systemImage: "externaldrive.badge.xmark")
+                        .font(.headline).frame(maxWidth: Platform.isMac ? 260 : .infinity)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .disabled(true)
+            } else {
+                Button { player.play(item) } label: {
+                    Label(progress?.isResumable == true ? "続きから再生" : "再生", systemImage: "play.fill")
+                        .font(.headline).frame(maxWidth: Platform.isMac ? 220 : .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
 
-            if progress?.isResumable == true {
-                Button { player.play(item, from: 0) } label: { Image(systemName: "backward.end.fill").font(.headline) }
-                    .buttonStyle(.glass).controlSize(.large)
+                if progress?.isResumable == true {
+                    Button { player.play(item, from: 0) } label: { Image(systemName: "backward.end.fill").font(.headline) }
+                        .buttonStyle(.glass).controlSize(.large)
+                        .accessibilityLabel("最初から再生")
+                }
             }
             let watched = library.isWatched(item.id)
             Button { library.setWatched([item.id], !watched) } label: {
@@ -141,6 +153,7 @@ struct ItemDetailView: View {
                     .foregroundStyle(watched ? Theme.accent : .primary)
             }
             .buttonStyle(.glass).controlSize(.large)
+            .accessibilityLabel(watched ? "未視聴にする" : "視聴済みにする")
         }
         .padding(.top, 4)
     }
@@ -401,10 +414,19 @@ struct ShowDetailView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
 
                     if let next {
-                        Button { player.play(next) } label: {
-                            Label(nextLabel(next), systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity)
+                        if library.isOffline(next) {
+                            Button {} label: {
+                                Label("ドライブを接続してください", systemImage: "externaldrive.badge.xmark")
+                                    .font(.headline).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glass).controlSize(.large)
+                            .disabled(true)
+                        } else {
+                            Button { player.play(next) } label: {
+                                Label(nextLabel(next), systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glassProminent).controlSize(.large)
                         }
-                        .buttonStyle(.glassProminent).controlSize(.large)
                     }
                     if let overview = show.metadata?.overview {
                         Text(overview).foregroundStyle(.white.opacity(0.8)).lineSpacing(3).lineLimit(6)

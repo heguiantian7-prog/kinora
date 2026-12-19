@@ -44,6 +44,8 @@ final class LibraryStore {
     @ObservationIgnored weak var sources: SourcesStore?
     @ObservationIgnored private var attemptedShows: Set<String> = []
     @ObservationIgnored private var byID: [String: MediaItem] = [:]
+    @ObservationIgnored private var rescanRequested = false
+    @ObservationIgnored private var lastScanFinishedAt: Date = .distantPast
     #if os(macOS)
     @ObservationIgnored private var watcher: LocalFolderWatcher?
     @ObservationIgnored private var mountObservers: [NSObjectProtocol] = []
@@ -226,10 +228,12 @@ final class LibraryStore {
     }
 
     func rescan() async {
-        guard !isScanning else { return }
+        guard !isScanning else {
+            rescanRequested = true
+            return
+        }
         isScanning = true
         scanStatus = "ファイルを確認中…"
-        defer { isScanning = false; scanStatus = "" }
 
         let roots = localRoots
         let scan = await Task.detached(priority: .userInitiated) { Self.enumerateLocal(roots: roots) }.value
@@ -273,7 +277,19 @@ final class LibraryStore {
             await probe(newItems)
         }
         if changed { rebuild(); save() }
-        await enrichMetadata()
+
+        lastScanFinishedAt = .now
+        isScanning = false
+        scanStatus = ""
+
+        // 作品情報の取得はスキャンロックの外で非同期に行う
+        Task { await self.enrichMetadata() }
+
+        // 走査中に別の変更通知が来ていれば取りこぼさず再実行する
+        if rescanRequested {
+            rescanRequested = false
+            await rescan()
+        }
     }
 
     /// 走査するフォルダと、保存するパスを絶対パスにするか
@@ -393,7 +409,10 @@ final class LibraryStore {
             mountObservers.append(NotificationCenter.default.addObserver(
                 forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
             ) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.scheduleRescan(delay: 0.5) }
+                Task { @MainActor [weak self] in
+                    guard let self, Date.now.timeIntervalSince(self.lastScanFinishedAt) >= 300 else { return }
+                    self.scheduleRescan(delay: 0.5)
+                }
             })
         }
         restartFolderWatcher()
@@ -751,23 +770,49 @@ enum CrewJob {
 #if os(macOS)
 /// FSEvents で登録フォルダ配下の追加・削除・リネームを監視する
 private final class LocalFolderWatcher {
+    private final class CallbackBox {
+        private let lock = NSLock()
+        private var handler: (@Sendable () -> Void)?
+
+        init(_ handler: @escaping @Sendable () -> Void) { self.handler = handler }
+
+        func fire() {
+            lock.lock()
+            let h = handler
+            lock.unlock()
+            h?()
+        }
+
+        func invalidate() {
+            lock.lock()
+            handler = nil
+            lock.unlock()
+        }
+    }
+
     private var stream: FSEventStreamRef?
+    private let box: CallbackBox
     private let queue = DispatchQueue(label: "com.kinora.fsevents", qos: .utility)
-    private let onChange: @Sendable () -> Void
 
     init(paths: [String], onChange: @escaping @Sendable () -> Void) {
-        self.onChange = onChange
+        let box = CallbackBox(onChange)
+        self.box = box
         var context = FSEventStreamContext(
             version: 0,
-            info: Unmanaged.passUnretained(self).toOpaque(),
-            retain: nil,
-            release: nil,
+            info: Unmanaged.passUnretained(box).toOpaque(),
+            retain: { ptr in
+                guard let ptr else { return nil }
+                return UnsafeRawPointer(Unmanaged<CallbackBox>.fromOpaque(ptr).retain().toOpaque())
+            },
+            release: { ptr in
+                guard let ptr else { return }
+                Unmanaged<CallbackBox>.fromOpaque(ptr).release()
+            },
             copyDescription: nil
         )
         let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
             guard let info else { return }
-            let watcher = Unmanaged<LocalFolderWatcher>.fromOpaque(info).takeUnretainedValue()
-            watcher.onChange()
+            Unmanaged<CallbackBox>.fromOpaque(info).takeUnretainedValue().fire()
         }
         let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagIgnoreSelf)
         if let s = FSEventStreamCreate(kCFAllocatorDefault, callback, &context, paths as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 1.0, flags) {
@@ -778,6 +823,7 @@ private final class LocalFolderWatcher {
     }
 
     func stop() {
+        box.invalidate()
         guard let s = stream else { return }
         stream = nil
         FSEventStreamStop(s)

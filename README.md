@@ -19,6 +19,9 @@ Xcode で `Kinora.xcodeproj` を開き、スキーム `Kinora`（iPhone）か `K
       -clonedSourcePackagesDirPath .spm -derivedDataPath .build build
     open .build/Build/Products/Debug/Kinora.app
 
+    # ユニットテスト（FilenameParser / MKVReader / Subtitles）
+    ./Tests/run.sh
+
 - iPhone 実機: Signing & Capabilities でチームを選び、Bundle ID（com.example.kinora）を自分のものに変えてください。
 - Mac: アドホック署名・サンドボックスなし（任意のフォルダや NAS を直接読むため）。配布するときは Developer ID で署名し、公証してください。Bundle ID は com.example.kinora.mac。
 
