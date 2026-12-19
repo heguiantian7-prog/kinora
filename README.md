@@ -1,39 +1,66 @@
 # Kinora
 
-VLC のように何でも再生でき、Roon のように作品を眺めて辿れる動画プレーヤー（SwiftUI）。iPhone 版（iOS 26）と Mac 版（macOS 26）があります。
+VLC のように多様な形式を再生でき、Roon のように作品を眺めて辿れる SwiftUI 製動画プレーヤーです。iPhone 版（iOS 26）と Mac 版（macOS 26）が 1 つの Xcode プロジェクトに入っています。
 
-## ビルド
+> **注意**: 本プロジェクトは現在開発中です。配布用のビルド済みアプリ（`.dmg` / App Store 版）は提供していないため、ご自身の環境でソースコードからビルドしてご利用ください。
 
-Xcode で `Kinora.xcodeproj` を開き、スキーム `Kinora`（iPhone）か `KinoraMac`（Mac）を選んで実行。初回は VLCKit（vlckit-spm 3.6, 約 780MB）を Swift Package として取得します。
+## 必要な環境
 
-コマンドラインの場合:
+- **Xcode 26 以降**（Liquid Glass API を使用しているため）
+- **Mac 版**: macOS 26 以降
+- **iPhone 版**: iOS 26 以降
+- **ネットワーク接続**: 初回ビルド時に Swift Package として `VLCKit`（`tylerjonesio/vlckit-spm` 3.6.0、**約 780 MB**）をダウンロードします。
+- **任意（Mac 版）**: AV1 コーデック動画のサムネイル生成には `ffmpeg`（`brew install ffmpeg`）があると高速に動作します。
 
-    # iPhone（シミュレータ）
-    xcodebuild -project Kinora.xcodeproj -scheme Kinora \
-      -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
-      -clonedSourcePackagesDirPath .spm -derivedDataPath .build build
+## ビルドと実行
 
-    # Mac
-    xcodebuild -project Kinora.xcodeproj -scheme KinoraMac \
-      -destination 'platform=macOS' \
-      -clonedSourcePackagesDirPath .spm -derivedDataPath .build build
-    open .build/Build/Products/Debug/Kinora.app
+### Xcode から実行する場合
+1. `Kinora.xcodeproj` を Xcode で開きます。
+2. スキームで `KinoraMac`（Mac 版）または `Kinora`（iPhone 版）を選びます。
+3. 実行（⌘R）します。
 
-    # ユニットテスト（FilenameParser / MKVReader / Subtitles）
-    ./Tests/run.sh
+### コマンドラインからビルドする場合
 
-- iPhone 実機: Signing & Capabilities でチームを選び、Bundle ID（com.example.kinora）を自分のものに変えてください。
-- Mac: アドホック署名・サンドボックスなし（任意のフォルダや NAS を直接読むため）。配布するときは Developer ID で署名し、公証してください。Bundle ID は com.example.kinora.mac。
+```bash
+# Mac 版（Release ビルド）
+xcodebuild -project Kinora.xcodeproj -scheme KinoraMac -configuration Release \
+  -destination 'platform=macOS' \
+  -clonedSourcePackagesDirPath .spm -derivedDataPath .build build
+open .build/Build/Products/Release/Kinora.app
 
-## Mac 版
+# iPhone 版（シミュレータ。機種名は `xcrun simctl list devices available` で確認）
+xcodebuild -project Kinora.xcodeproj -scheme Kinora \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -clonedSourcePackagesDirPath .spm -derivedDataPath .build build
 
-- ライブラリ: 「フォルダを追加…」（⇧⌘O）で指定したフォルダを丸ごと監視して並べます。ファイルはコピーしません（初期値は ~/Movies）。
-- ファイルを開く: ⌘O、Finder の「このアプリケーションで開く」、Dock / ウインドウへのドラッグ＆ドロップ。複数ファイルは続けて再生し、フォルダはライブラリに加え、字幕ファイルは再生中の動画に重ねます。
-- ネットワーク: ⌘N で URL を開く。WebDAV・SMB・UPnP の共有は「フォルダとネットワーク」から追加。
-- プレーヤーは独立したウインドウで、映像の縦横比に合わせて大きさが変わります。再生中はライブラリの下にミニプレーヤーが出ます。
-- シグナルパス（I キー）: ソース → デコード → HDR 変換 → スケーリング → ディスプレイ（EDR / ProMotion）と、音声 → 出力機器（Core Audio: 内蔵スピーカー・USB DAC・HDMI など）を表示します。
+# ユニットテスト（FilenameParser / MKVReader / Subtitles / Codable 後方互換）
+./Tests/run.sh
+```
 
-### キーボード
+### 自分の Mac・iPhone で動かすための署名設定
+
+- **Mac 版**: アドホック署名（`CODE_SIGN_IDENTITY = "-"`）・サンドボックス無効の構成になっています（ローカルフォルダ・外付けドライブ・NAS を直接読むため）。ご自身の Mac で動かすだけであればそのままビルドできます。配布する場合は Developer ID で署名・公証してください。
+- **iPhone 実機**: シミュレータはそのままで動きますが、実機に入れる場合は Xcode で `Kinora` ターゲットの **Signing & Capabilities** を開き、以下を変更してください：
+  1. **Team** をご自身の Apple ID / Developer チームに変更
+  2. **Bundle Identifier**（初期値 `com.example.kinora`）をご自身固有の ID（例: `com.yourname.kinora`）に変更
+
+## 作品情報（TMDB）の設定
+
+作品ポスター・あらすじ・出演者・ジャンルを自動取得するには、[The Movie Database (TMDB)](https://www.themoviedb.org/settings/api) の API キーまたは読み取りアクセストークンが必要です。
+
+1. TMDB にログインし、[API 設定ページ](https://www.themoviedb.org/settings/api) から API キー（または Read Access Token）を取得します。
+2. Kinora の **設定 → 作品情報** を開き、キーを入力します（入力したキーは Keychain に保存されます）。
+3. 「作品情報を今すぐ取得」を押すと、ライブラリ内の映画・TV 番組のメタデータが取得されます。
+
+## 主な機能（Mac 版）
+
+- **ライブラリ自動監視**: 「フォルダを追加…」（⇧⌘O）で指定したフォルダ（初期値は `~/Movies`）を FSEvents で監視し、追加・削除を自動反映します。外付けドライブの取り外し時は作品を消さずにオフライン表示し、再接続時に自動で復帰します。
+- **ファイルを開く**: ⌘O、Finder の「このアプリケーションで開く」、Dock / ウインドウへのドラッグ＆ドロップに対応。複数ファイルは連続再生、フォルダはライブラリ追加、字幕ファイルは再生中の動画に重ねて表示します。
+- **ネットワーク再生**: ⌘N で URL を開けます。WebDAV・SMB・UPnP の共有は「フォルダとネットワーク」から追加できます（パスワードは Keychain に保存）。
+- **独立プレーヤー & ミニプレーヤー**: 映像のアスペクト比に合わせてウインドウサイズが調整され、再生中はライブラリ下部にミニプレーヤーが表示されます。
+- **シグナルパス（I キー）**: ソース → デコード → HDR 変換 → スケーリング → ディスプレイ（EDR / ProMotion）と、音声 → 出力機器（Core Audio: 内蔵スピーカー・USB DAC・HDMI など）を確認できます。
+
+### キーボード操作（Mac 版）
 
 | キー | 動作 |
 | --- | --- |
@@ -45,23 +72,37 @@ Xcode で `Kinora.xcodeproj` を開き、スキーム `Kinora`（iPhone）か `K
 | V / B | 字幕 / 音声トラックを切り替え |
 | G / H | 字幕を早める / 遅らせる |
 | J / K | 音声を早める / 遅らせる |
-| [ / ] / = | 速度を下げる / 上げる / 等速 |
+| `[` / `]` / `=` | 速度を下げる / 上げる / 等速 |
 | A | 表示サイズ（全体 / 拡大 / 引き伸ばし） |
 | L | A-B リピート |
 | N | 次へ |
 | I | シグナルパス |
-| S | スナップショット（~/Pictures/Kinora） |
+| S | スナップショット（`~/Pictures/Kinora`） |
 | Esc | フルスクリーン解除 / パネルを閉じる |
 
-トラックパッドの縦スクロールで音量、横スクロールで 5 秒単位のシークができます。
+トラックパッドの縦スクロールで音量調整、横スクロールで 5 秒単位のシークができます。
 
 ## 構成
 
-- `Shared/` iPhone と Mac で共通
-  - `Library/` ライブラリ（スキャン・ファイル名解析・MKV/MP4 解析・TMDB・Focus 絞り込み・画像キャッシュ）
-  - `Sources/` WebDAV・SMB・UPnP（libVLC のディスカバリ）・Keychain
-  - `Player/` 再生エンジン（AVFoundation / libVLC を自動選択・自動フォールバック）、字幕パーサー、シグナルパス
-  - `Platform/` UIKit / AppKit の差（画像・ビュー・ディスプレイ・音声出力・寸法）
-  - `Views/` ホーム・ライブラリ・詳細・ソース・検索・設定・プレーヤーのパネル
-- `Kinora/` iPhone 版のアプリとプレーヤー画面
-- `KinoraMac/` Mac 版のアプリ（メニュー・ショートカット）、サイドバーのライブラリウインドウ、プレーヤーウインドウ
+- `Shared/` — iPhone と Mac で共通のコード
+  - `Models/` — メディアモデル・フォーマットバッジ・書式
+  - `Library/` — ライブラリ管理・FSEvents 監視・ファイル名解析・MKV 解析・TMDB・Focus 絞り込み・画像キャッシュ
+  - `Sources/` — WebDAV・SMB・UPnP ディスカバリ・Keychain
+  - `Player/` — 再生エンジン（AVFoundation / libVLC 自動切替）・字幕パーサー・シグナルパス
+  - `Platform/` — UIKit / AppKit 差分吸収
+  - `Views/` — ホーム・ライブラリ・詳細・ソース・検索・設定・プレーヤーパネル
+- `Kinora/` — iPhone 版アプリ・プレーヤー画面
+- `KinoraMac/` — Mac 版アプリ（メニュー・ショートカット）・メインウインドウ・プレーヤーウインドウ
+- `Tests/` — パーサーおよび後方互換デコードのユニットテスト（`./Tests/run.sh`）
+
+## 既知の制限
+
+- UI およびメッセージは **日本語のみ** に対応しています。
+- Mac 版での **AV1 動画のサムネイル生成** には `ffmpeg` が必要です（VLCKit 3.6 の `VLCMediaThumbnailer` が AV1 でタイムアウトするため、`ffmpeg` をフォールバックとして使用しています）。
+- 本物の HDR10 / Dolby Vision 映画や、数千本規模の大規模ライブラリでの実機検証はこれからです。
+
+## ライセンスとクレジット
+
+- **Kinora 本体**: [MIT License](LICENSE)
+- **VLCKit**: [LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html)（`tylerjonesio/vlckit-spm` 経由で取り込み）
+- **TMDB**: This product uses the TMDB API but is not endorsed or certified by TMDB.
