@@ -6,6 +6,12 @@ VLC のように多様な形式を再生でき、Roon のように作品を眺�
 
 > **注意**: 本プロジェクトは現在開発中です。配布用のビルド済みアプリ（`.dmg` / App Store 版）は提供していないため、ご自身の環境でソースコードからビルドしてご利用ください。
 
+## スクリーンショット
+
+| ホーム画面（Mac 版） | プレーヤー（Mac 版） |
+| :---: | :---: |
+| ![Kinora ホーム画面](docs/screenshot-home.png) | ![Kinora プレーヤー](docs/screenshot-player.png) |
+
 ## 必要な環境
 
 - **Xcode 26 以降**（Liquid Glass API を使用しているため）
