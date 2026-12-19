@@ -1,6 +1,8 @@
 # Kinora
 
-A SwiftUI video player for macOS 26 and iOS 26 that combines VLC-like format versatility (AVFoundation + libVLC) with a Roon-inspired library browsing experience. Features automatic folder/volume watching, MKV/AV1 playback, TMDB metadata enrichment, subtitle rendering, and an interactive audio/video signal path inspector. *(Currently in active development; UI is Japanese-only and source build is required.)*
+[English](README.en.md) | 日本語
+
+A SwiftUI video player for macOS 26 and iOS 26 that combines VLC-like format versatility (AVFoundation + libVLC) with a Roon-inspired library browsing experience. Features automatic folder/volume watching, MKV/AV1 playback, TMDB metadata enrichment, subtitle rendering, and an interactive audio/video signal path inspector. *(Currently in active development; UI is Japanese-only and source build is required.)* → **[Full English README](README.en.md)**
 
 VLC のように多様な形式を再生でき、Roon のように作品を眺めて辿れる SwiftUI 製動画プレーヤーです。iPhone 版（iOS 26）と Mac 版（macOS 26）が 1 つの Xcode プロジェクトに入っています。
 
