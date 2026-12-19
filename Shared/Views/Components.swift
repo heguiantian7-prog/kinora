@@ -105,15 +105,25 @@ struct PosterView: View {
     private var title: String { show?.title ?? item?.title ?? "" }
     private var fallbackItem: MediaItem? { item ?? show?.episodes.first }
 
+    private var isOffline: Bool {
+        if let item { return library.isOffline(item) }
+        if let show { return library.isOffline(show) }
+        return false
+    }
+
     var body: some View {
         Color.clear
             .aspectRatio(2 / 3, contentMode: .fit)
             .overlay {
                 ArtImage(sources: sources, maxPixel: 500) { GradientPlaceholder(title: title) }
+                    .opacity(isOffline ? 0.45 : 1)
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5)
+            }
+            .overlay(alignment: .topLeading) {
+                if isOffline { OfflineBadge().padding(6) }
             }
             .overlay(alignment: .topTrailing) { watchedMark.padding(6) }
             .overlay(alignment: .bottom) {
@@ -156,15 +166,21 @@ struct LandscapeArt: View {
 
     @Environment(LibraryStore.self) private var library
 
+    private var isOffline: Bool { library.isOffline(item) }
+
     var body: some View {
         Color.clear
             .aspectRatio(16 / 9, contentMode: .fit)
             .overlay {
                 ArtImage(sources: sources, maxPixel: 800) { GradientPlaceholder(icon: "play.rectangle") }
+                    .opacity(isOffline ? 0.45 : 1)
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5)
+            }
+            .overlay(alignment: .topLeading) {
+                if isOffline { OfflineBadge().padding(6) }
             }
             .overlay(alignment: .bottom) {
                 if showProgress, let p = library.progress(for: item.id), p.isResumable {
@@ -190,6 +206,16 @@ struct LandscapeArt: View {
             s.append(.tmdb(b, size: "w780"))
         }
         return s
+    }
+}
+
+struct OfflineBadge: View {
+    var body: some View {
+        Label("オフライン", systemImage: "externaldrive.badge.xmark")
+            .font(.system(size: 10, weight: .bold))
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .foregroundStyle(.white)
+            .background(.black.opacity(0.75), in: Capsule())
     }
 }
 

@@ -224,6 +224,7 @@ struct PlayerScreen: View {
         HStack(spacing: compact ? 8 : 14) {
             Button { player.close() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).frame(width: 40, height: 40) }
                 .buttonStyle(.glass).buttonBorderShape(.circle)
+                .accessibilityLabel("閉じる")
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(titleText).font(.headline).lineLimit(1)
@@ -240,11 +241,14 @@ struct PlayerScreen: View {
                 .padding(.horizontal, compact ? 4 : 12).frame(height: 40)
             }
             .buttonStyle(.glass)
+            .accessibilityLabel("シグナルパス")
 
             RoutePickerButton().frame(width: 40, height: 40).glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("出力先を選択")
 
             if player.supportsPiP {
                 iconButton("pip.enter") { player.togglePiP() }
+                    .accessibilityLabel("ピクチャ・イン・ピクチャ")
             }
             if !compact {
                 iconButton(player.orientationLocked ? "lock.rotation" : "lock.rotation.open", active: player.orientationLocked) {
@@ -252,6 +256,7 @@ struct PlayerScreen: View {
                     Orientation.lockCurrent(player.orientationLocked)
                     player.flash(player.orientationLocked ? "画面の向きを固定" : "画面の向きの固定を解除")
                 }
+                .accessibilityLabel(player.orientationLocked ? "画面の向きの固定を解除" : "画面の向きを固定")
             }
         }
     }
@@ -262,6 +267,7 @@ struct PlayerScreen: View {
                 Image(systemName: "gobackward.\(seekStep)").font(.system(size: 28, weight: .medium)).frame(width: 64, height: 64)
             }
             .buttonStyle(.glass).buttonBorderShape(.circle)
+            .accessibilityLabel("\(seekStep) 秒戻る")
 
             Button { player.togglePlay(); poke() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -269,11 +275,13 @@ struct PlayerScreen: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.glass).buttonBorderShape(.circle)
+            .accessibilityLabel(player.isPlaying ? "一時停止" : "再生")
 
             Button { player.skip(by: Double(seekStep)); poke() } label: {
                 Image(systemName: "goforward.\(seekStep)").font(.system(size: 28, weight: .medium)).frame(width: 64, height: 64)
             }
             .buttonStyle(.glass).buttonBorderShape(.circle)
+            .accessibilityLabel("\(seekStep) 秒進む")
         }
         .opacity(player.isBuffering ? 0.5 : 1)
     }
@@ -302,21 +310,34 @@ struct PlayerScreen: View {
     private var toolRow: some View {
             HStack(spacing: 6) {
                 toolButton("lock", label: nil) { player.isLocked = true; player.flash("画面をロックしました") }
+                    .accessibilityLabel("画面をロック")
                 toolButton("gauge.with.dots.needle.50percent", label: player.rate == 1 ? nil : SignalPath.rateText(player.rate), active: player.rate != 1) { panel = .speed }
+                    .accessibilityLabel("再生速度")
                 toolButton("waveform", label: nil) { panel = .audio }
+                    .accessibilityLabel("音声トラック")
                 toolButton(subtitleIcon, label: nil, active: player.subtitleSelection != .off) { panel = .subtitles }
-                if !player.chapters.isEmpty { toolButton("list.bullet.rectangle", label: nil) { panel = .chapters } }
+                    .accessibilityLabel("字幕")
+                if !player.chapters.isEmpty {
+                    toolButton("list.bullet.rectangle", label: nil) { panel = .chapters }
+                        .accessibilityLabel("チャプター")
+                }
                 toolButton(player.fit.icon, label: nil, active: player.fit != .fit) { player.cycleFit() }
+                    .accessibilityLabel("表示サイズ")
                 toolButton("repeat", label: abLabel, active: player.loopA != nil) { player.markLoopPoint() }
+                    .accessibilityLabel("A-B リピート")
                 sleepMenu
+                    .accessibilityLabel("スリープタイマー")
                 toolButton("camera", label: nil) { Task { await player.takeSnapshot() } }
+                    .accessibilityLabel("スナップショット")
                 toolButton("ellipsis", label: nil) { panel = .more }
+                    .accessibilityLabel("再生オプション")
                 Spacer()
                 if let item = player.item, let next = nextEpisode(item) {
                     Button { player.play(next, from: 0) } label: {
                         Label("次へ", systemImage: "forward.end.fill").font(.subheadline.weight(.semibold)).padding(.horizontal, 6)
                     }
                     .buttonStyle(.glass)
+                    .accessibilityLabel("次のエピソード")
                 }
             }
     }

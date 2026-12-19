@@ -129,11 +129,14 @@ struct PlayerWindow: View {
             topBar
             Spacer()
             if !player.isPlaying && player.errorMessage == nil && scrubTime == nil && !player.isBuffering {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 34, weight: .bold))
-                    .frame(width: 84, height: 84)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .onTapGesture { player.togglePlay() }
+                Button { player.togglePlay() } label: {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 34, weight: .bold))
+                        .frame(width: 84, height: 84)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("再生")
             }
             Spacer()
             bottomBar(width: size.width)
@@ -171,7 +174,9 @@ struct PlayerWindow: View {
             }
             if player.supportsPiP {
                 Button { player.togglePiP() } label: { Image(systemName: "pip.enter") }
-                    .buttonStyle(.glass).help("ピクチャ・イン・ピクチャ")
+                    .buttonStyle(.glass)
+                    .help("ピクチャ・イン・ピクチャ")
+                    .accessibilityLabel("ピクチャ・イン・ピクチャ")
             }
         }
         .padding(.leading, isFullScreen ? 24 : 84)   // 信号機ボタンを避ける
@@ -201,14 +206,21 @@ struct PlayerWindow: View {
 
             HStack(spacing: 6) {
                 Group {
-                    Button { player.skip(by: -Double(seekStep)) } label: { Image(systemName: "gobackward.\(seekStep)") }.help("\(seekStep) 秒戻る（←）")
+                    Button { player.skip(by: -Double(seekStep)) } label: { Image(systemName: "gobackward.\(seekStep)") }
+                        .help("\(seekStep) 秒戻る（←）")
+                        .accessibilityLabel("\(seekStep) 秒戻る")
                     Button { player.togglePlay() } label: {
                         Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.title2).frame(width: 30)
                     }
                     .help("再生 / 一時停止（スペース）")
-                    Button { player.skip(by: Double(seekStep)) } label: { Image(systemName: "goforward.\(seekStep)") }.help("\(seekStep) 秒進む（→）")
+                    .accessibilityLabel(player.isPlaying ? "一時停止" : "再生")
+                    Button { player.skip(by: Double(seekStep)) } label: { Image(systemName: "goforward.\(seekStep)") }
+                        .help("\(seekStep) 秒進む（→）")
+                        .accessibilityLabel("\(seekStep) 秒進む")
                     if player.canPlayNext {
-                        Button { player.playNext() } label: { Image(systemName: "forward.end.fill") }.help("次へ（N）")
+                        Button { player.playNext() } label: { Image(systemName: "forward.end.fill") }
+                            .help("次へ（N）")
+                            .accessibilityLabel("次へ")
                     }
                 }
                 .buttonStyle(.plain)
@@ -232,11 +244,14 @@ struct PlayerWindow: View {
                     if !player.chapters.isEmpty { panelButton(.chapters, "list.bullet", "チャプター") }
                     panelButton(.signal, "point.3.connected.trianglepath.dotted", "シグナルパス（I）")
                     panelButton(.more, "slider.horizontal.3", "再生オプション")
-                    Button { Task { await player.takeSnapshot() } } label: { Image(systemName: "camera") }.help("スナップショット（⌥⌘S）")
+                    Button { Task { await player.takeSnapshot() } } label: { Image(systemName: "camera") }
+                        .help("スナップショット（⌥⌘S）")
+                        .accessibilityLabel("スナップショット")
                     Button { ui.toggleFullScreen() } label: {
                         Image(systemName: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                     }
                     .help("フルスクリーン（F）")
+                    .accessibilityLabel(isFullScreen ? "フルスクリーンを解除" : "フルスクリーン")
                 }
                 .buttonStyle(.plain)
                 .frame(width: 34, height: 32)
@@ -255,6 +270,7 @@ struct PlayerWindow: View {
             Image(systemName: icon).foregroundStyle(panel == p ? Theme.accent : .white)
         }
         .help(help)
+        .accessibilityLabel(help.components(separatedBy: "（").first ?? help)
     }
 
     private func togglePanel(_ p: PlayerPanel) {

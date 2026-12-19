@@ -1,6 +1,10 @@
 import Foundation
 import Observation
 import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+import CoreServices
+#endif
 
 struct GenreCount: Hashable, Identifiable {
     var id: String { name }
@@ -20,6 +24,8 @@ final class LibraryStore {
 
     /// Mac: ライブラリとして監視するフォルダ（絶対パス）
     private(set) var localFolders: [String] = LibraryStore.loadLocalFolders()
+    /// 一時的に読めない（未マウント・権限拒否）ローカルフォルダの ID プレフィックス
+    private(set) var offlineFolderPrefixes: [String] = []
 
     private(set) var items: [MediaItem] = []
     private(set) var showMetadata: [String: Metadata] = [:]
@@ -38,6 +44,11 @@ final class LibraryStore {
     @ObservationIgnored weak var sources: SourcesStore?
     @ObservationIgnored private var attemptedShows: Set<String> = []
     @ObservationIgnored private var byID: [String: MediaItem] = [:]
+    #if os(macOS)
+    @ObservationIgnored private var watcher: LocalFolderWatcher?
+    @ObservationIgnored private var mountObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private var pendingRescanTask: Task<Void, Never>?
+    #endif
 
     nonisolated private static let supportDir: URL = {
         let u = URL.applicationSupportDirectory.appending(path: "Kinora", directoryHint: .isDirectory)
@@ -71,6 +82,9 @@ final class LibraryStore {
 
     func loadAndRefresh() async {
         load()
+        #if os(macOS)
+        startMonitoring()
+        #endif
         await rescan()
     }
 
@@ -99,6 +113,16 @@ final class LibraryStore {
     func progress(for id: String) -> PlaybackProgress? { progress[id] }
 
     func isWatched(_ id: String) -> Bool { progress[id]?.finished == true }
+
+    /// 外付けドライブの取り外しや権限拒否で現在アクセスできないローカル項目か
+    func isOffline(_ item: MediaItem) -> Bool {
+        guard item.source.isLocal, !offlineFolderPrefixes.isEmpty else { return false }
+        return offlineFolderPrefixes.contains { item.id.hasPrefix($0) }
+    }
+
+    func isOffline(_ show: Show) -> Bool {
+        !show.episodes.isEmpty && show.episodes.allSatisfy { isOffline($0) }
+    }
 
     /// 番組内の次のエピソード
     func nextEpisode(after item: MediaItem) -> MediaItem? {
@@ -218,6 +242,7 @@ final class LibraryStore {
             let clean = $0.hasSuffix("/") ? $0 : $0 + "/"
             return "local:" + clean
         }
+        offlineFolderPrefixes = protectedPrefixes
         let present = Set(files.map { "local:" + $0.path })
         let before = items.count
         items.removeAll { item in
@@ -227,10 +252,14 @@ final class LibraryStore {
         }
         var changed = items.count != before
 
+        var indexByID: [String: Int] = [:]
+        indexByID.reserveCapacity(items.count)
+        for (i, item) in items.enumerated() { indexByID[item.id] = i }
+
         var newItems: [MediaItem] = []
         for f in files {
             let id = "local:" + f.path
-            if let i = items.firstIndex(where: { $0.id == id }) {
+            if let i = indexByID[id] {
                 if items[i].subtitleFiles != f.subtitles { items[i].subtitleFiles = f.subtitles; changed = true }
                 continue
             }
@@ -334,14 +363,60 @@ final class LibraryStore {
         guard !paths.isEmpty else { return }
         localFolders += paths
         UserDefaults.standard.set(localFolders, forKey: "localFolders")
+        #if os(macOS)
+        restartFolderWatcher()
+        #endif
         await rescan()
     }
 
     func removeLocalFolder(_ path: String) async {
         localFolders.removeAll { $0 == path }
         UserDefaults.standard.set(localFolders, forKey: "localFolders")
+        #if os(macOS)
+        restartFolderWatcher()
+        #endif
         await rescan()
     }
+
+    #if os(macOS)
+    private func startMonitoring() {
+        if mountObservers.isEmpty {
+            let ws = NSWorkspace.shared.notificationCenter
+            let onVolumeChange: @Sendable (Notification) -> Void = { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.restartFolderWatcher()
+                    self?.scheduleRescan(delay: 0.6)
+                }
+            }
+            mountObservers.append(ws.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main, using: onVolumeChange))
+            mountObservers.append(ws.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main, using: onVolumeChange))
+            mountObservers.append(NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.scheduleRescan(delay: 0.5) }
+            })
+        }
+        restartFolderWatcher()
+    }
+
+    private func restartFolderWatcher() {
+        watcher?.stop()
+        let existing = localFolders.filter { FileManager.default.fileExists(atPath: $0) }
+        guard !existing.isEmpty else { watcher = nil; return }
+        watcher = LocalFolderWatcher(paths: existing) { [weak self] in
+            Task { @MainActor [weak self] in self?.scheduleRescan(delay: 0.8) }
+        }
+    }
+
+    private func scheduleRescan(delay: Double) {
+        pendingRescanTask?.cancel()
+        pendingRescanTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await self?.rescan()
+        }
+    }
+    #endif
 
     func localItemCount(inFolder folder: String) -> Int {
         // /tmp と /private/tmp のような表記揺れも同じフォルダとして数える
@@ -384,11 +459,20 @@ final class LibraryStore {
                     return (job.id, await MediaProbe.probe(media, fileName: job.fileName, fileSize: job.size))
                 }
             }
+            var indexByID: [String: Int] = [:]
+            indexByID.reserveCapacity(items.count)
+            for (i, item) in items.enumerated() { indexByID[item.id] = i }
             for _ in 0..<3 { enqueue(&group) }
             while let (id, format) = await group.next() {
                 done += 1
                 scanStatus = "解析中 \(done)/\(targets.count)"
-                if let format, let i = items.firstIndex(where: { $0.id == id }) { items[i].format = format }
+                if let format {
+                    if let i = indexByID[id], items.indices.contains(i), items[i].id == id {
+                        items[i].format = format
+                    } else if let i = items.firstIndex(where: { $0.id == id }) {
+                        items[i].format = format
+                    }
+                }
                 enqueue(&group)
             }
         }
@@ -663,3 +747,44 @@ enum CrewJob {
         }
     }
 }
+
+#if os(macOS)
+/// FSEvents で登録フォルダ配下の追加・削除・リネームを監視する
+private final class LocalFolderWatcher {
+    private var stream: FSEventStreamRef?
+    private let queue = DispatchQueue(label: "com.kinora.fsevents", qos: .utility)
+    private let onChange: @Sendable () -> Void
+
+    init(paths: [String], onChange: @escaping @Sendable () -> Void) {
+        self.onChange = onChange
+        var context = FSEventStreamContext(
+            version: 0,
+            info: Unmanaged.passUnretained(self).toOpaque(),
+            retain: nil,
+            release: nil,
+            copyDescription: nil
+        )
+        let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
+            guard let info else { return }
+            let watcher = Unmanaged<LocalFolderWatcher>.fromOpaque(info).takeUnretainedValue()
+            watcher.onChange()
+        }
+        let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagIgnoreSelf)
+        if let s = FSEventStreamCreate(kCFAllocatorDefault, callback, &context, paths as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 1.0, flags) {
+            FSEventStreamSetDispatchQueue(s, queue)
+            FSEventStreamStart(s)
+            stream = s
+        }
+    }
+
+    func stop() {
+        guard let s = stream else { return }
+        stream = nil
+        FSEventStreamStop(s)
+        FSEventStreamInvalidate(s)
+        FSEventStreamRelease(s)
+    }
+
+    deinit { stop() }
+}
+#endif
