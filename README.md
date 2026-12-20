@@ -2,11 +2,11 @@
 
 [English](README.en.md) | 日本語
 
-A free, open-source SwiftUI video player for macOS 26 and iOS 26 — an alternative to Infuse and VLC — that combines VLC-like format versatility (AVFoundation + libVLC) with a Roon-inspired library browsing experience. Features automatic folder/volume watching, MKV/AV1 playback, TMDB metadata enrichment, subtitle rendering, Japanese & English UI, and an interactive audio/video signal path inspector. *(Currently in active development; source build is required.)* → **[Full English README](README.en.md)**
+A free, open-source SwiftUI video player for macOS 26 and iOS 26 — an alternative to Infuse — that combines VLC-like format versatility (AVFoundation + libVLC) with a Roon-inspired library browsing experience. Features automatic folder/volume watching, MKV/AV1 playback, TMDB metadata enrichment, subtitle rendering, Japanese & English UI, and an interactive audio/video signal path inspector. *(Currently in active development; source build is required.)* → **[Full English README](README.en.md)**
 
 VLC のように多様な形式を再生でき、Roon のように作品を眺めて辿れる SwiftUI 製動画プレーヤーです。iPhone 版（iOS 26）と Mac 版（macOS 26）が 1 つの Xcode プロジェクトに入っています。
 
-**Infuse や VLC の代わりになる、無料・オープンソース（MIT）の選択肢**として作っています。
+**Infuse の代わりになる、無料・オープンソース（MIT）の選択肢**として作っています。VLC 並みの再生力に、VLC にはない作品ライブラリを組み合わせています。
 
 - **サーバー不要**：Plex / Jellyfin などのメディアサーバーを立てずに、ローカルフォルダ・外付けドライブ・NAS（SMB / WebDAV / UPnP）を直接ライブラリ化
 - **何でも再生**：MKV / AV1 など AVFoundation が苦手な形式は libVLC で再生。SRT / ASS などの外部字幕にも対応

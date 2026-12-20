@@ -4,7 +4,7 @@
 
 A free, open-source SwiftUI video player for macOS 26 and iOS 26 that combines VLC-like format versatility (AVFoundation + libVLC) with a Roon-inspired library browsing experience. Both the iPhone and Mac apps live in a single Xcode project.
 
-Kinora aims to be a **free, open-source (MIT) alternative to Infuse and VLC**:
+Kinora aims to be a **free, open-source (MIT) alternative to Infuse** — VLC-level playback paired with the browsable movie library VLC lacks:
 
 - **No media server required** — builds a library directly from local folders, external drives, and NAS shares (SMB / WebDAV / UPnP), without setting up Plex or Jellyfin
 - **Plays almost anything** — falls back to libVLC for formats AVFoundation struggles with, such as MKV and AV1, with support for external SRT / ASS subtitles
